@@ -1,0 +1,68 @@
+{
+  "id": "com.example.disheadlesswriter",
+  "name": "DIS Headless Writer",
+  "description": "Custom widget that pushes fact data to SAC via Data Import Service (headless write-back).",
+  "version": "0.1.0",
+
+  "webcomponents": [
+    {
+      "kind": "main",
+      "tag": "dis-headless-writer",
+      "url": "main.js"
+    }
+  ],
+
+  "properties": {
+    "apiUrl": {
+      "type": "string",
+      "default": "",
+      "description": "Base API URL of the SAC tenant, e.g. https://<tenant>/sap/fpa/services"
+    },
+    "modelId": {
+      "type": "string",
+      "default": "",
+      "description": "Technical ID of the planning model to write to"
+    },
+    "chunkSize": {
+      "type": "integer",
+      "default": 5000,
+      "description": "Number of rows per DIS POST request"
+    }
+  },
+
+  "methods": {
+    "generateAndUpload": {
+      "visible": true,
+      "description": "Generate a small test payload and upload it to the DIS factData endpoint.",
+      "arguments": [
+        {
+          "name": "version",
+          "type": "string"
+        },
+        {
+          "name": "year",
+          "type": "string"
+        },
+        {
+          "name": "baseValue",
+          "type": "number"
+        }
+      ]
+    }
+  },
+
+  "events": {
+    "uploadCompleted": {
+      "description": "Emitted after a DIS upload attempt completes.",
+      "properties": {
+        "success": {
+          "type": "boolean"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
+
