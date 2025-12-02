@@ -1,0 +1,5 @@
+- Codebase is plain JavaScript (no bundler). Stick to browser-compatible ES6+, avoid Node-specific APIs unless guarded.
+- Follow current formatting: double quotes, semicolons, 2-space indentation inside template literal, camelCase naming, leading underscores for private helpers.
+- Custom widgets must honor SAC lifecycle hooks (`onCustomWidgetBeforeUpdate`, etc.) and expose methods/events declared in `main.json`.
+- Keep logic self-explanatory with short block comments when needed and provide user-facing progress via `_log`/status divs.
+- Mapping/payload objects should mirror SAC technical dimension names; keep sample payloads minimal and configurable via exposed properties.

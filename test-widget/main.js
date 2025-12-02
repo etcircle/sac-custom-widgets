@@ -78,21 +78,46 @@
       // Cleanup if needed
     }
 
-    // Method exposed via main.json -> methods.generateAndUpload
-    async generateAndUpload(version, year, baseValue) {
-      try {
-        this._log(`Starting DIS upload (version=${version}, year=${year}, baseValue=${baseValue})`);
-
-        const apiUrl = (this._props.apiUrl || "").trim();
-        const modelId = (this._props.modelId || "").trim();
-        const chunkSize = Number(this._props.chunkSize) || 5000;
-
-        if (!apiUrl || !modelId) {
-          throw new Error("apiUrl and modelId properties must be set in the widget.");
+    // Methods exposed via main.json
+    configureConnection(apiUrl, modelId, chunkSize) {
+      if (apiUrl) {
+        this._props.apiUrl = apiUrl;
+        this._log(`apiUrl updated via script.`);
+      }
+      if (modelId) {
+        this._props.modelId = modelId;
+        this._log(`modelId updated via script.`);
+      }
+      if (chunkSize) {
+        const parsed = Number(chunkSize);
+        if (!Number.isNaN(parsed) && parsed > 0) {
+          this._props.chunkSize = parsed;
+          this._log(`chunkSize updated via script (${parsed}).`);
         }
+      }
+    }
 
-        const csrfToken = await this._getCsrfToken(apiUrl);
-        this._log("CSRF token fetched.");
+    // Method exposed via main.json -> methods.generateAndUpload
+      async generateAndUpload(version, year, baseValue) {
+        try {
+          this._log(`Starting DIS upload (version=${version}, year=${year}, baseValue=${baseValue})`);
+  
+          const rawApiUrl = (this._props.apiUrl || "").trim();
+          const modelId = (this._props.modelId || "").trim();
+          const chunkSize = Number(this._props.chunkSize) || 5000;
+  
+          const apiUrl = this._normalizeApiBase(rawApiUrl);
+          if (!apiUrl || !modelId) {
+            throw new Error("apiUrl and modelId properties must be set in the widget.");
+          }
+          if (rawApiUrl && rawApiUrl !== apiUrl) {
+            this._log(`Normalized API URL to ${apiUrl}`);
+          }
+
+          await this._logModelMetadata(apiUrl, modelId);
+  
+          const csrfToken = await this._getCsrfToken(apiUrl);
+          this._log("CSRF token fetched.");
 
         // For initial POC: generate a tiny static payload (3 rows) to verify DIS works.
         const payload = this._buildTestPayload(version, year, baseValue);
@@ -124,7 +149,7 @@
     }
 
     async _getCsrfToken(apiUrl) {
-      const url = apiUrl.replace(/\/+$/, "") + "/api/v1/csrf";
+      const url = this._joinApiPath(apiUrl, "/api/v1/csrf");
 
       const response = await fetch(url, {
         method: "GET",
@@ -147,8 +172,10 @@
     }
 
     async _postFactData(apiUrl, modelId, csrfToken, payload) {
-      const base = apiUrl.replace(/\/+$/, "");
-      const url = `${base}/api/v1/dataimport/models/${encodeURIComponent(modelId)}/factData`;
+      const url = this._joinApiPath(
+        apiUrl,
+        `/api/v1/dataimport/models/${encodeURIComponent(modelId)}/factData`
+      );
 
       const response = await fetch(url, {
         method: "POST",
@@ -175,6 +202,76 @@
       }
 
       return json;
+    }
+
+    async _logModelMetadata(apiUrl, modelId) {
+      try {
+        const url = this._joinApiPath(
+          apiUrl,
+          `/api/v1/dataimport/models/${encodeURIComponent(modelId)}`
+        );
+        this._log(`Probing model metadata: GET ${url}`);
+
+        const response = await fetch(url, {
+          method: "GET",
+          headers: {
+            "x-sap-sac-custom-auth": "true"
+          },
+          credentials: "include"
+        });
+
+        const text = await response.text();
+        let json = null;
+        try {
+          json = text ? JSON.parse(text) : null;
+        } catch (e) {
+          // ignore parse error; we will just log the raw text
+        }
+
+        if (!response.ok) {
+          this._log(
+            `Model metadata GET failed: ${response.status} ${response.statusText} - ${text}`
+          );
+          return;
+        }
+
+        const dims = json && (json.dimensions || json.Dimensions || json.DIMENSIONS);
+        const msrs =
+          json &&
+          (json.mainStructureMembers || json.measures || json.Measures || json.MEASURES);
+        const dimKeys = dims ? Object.keys(dims) : [];
+        const msrKeys = msrs ? Object.keys(msrs) : [];
+
+        this._log(
+          `Model metadata OK. Dimensions: [${dimKeys.join(
+            ", "
+          )}], Measures: [${msrKeys.join(", ")}]`
+        );
+      } catch (e) {
+        this._log(`Model metadata probe failed: ${e && e.message ? e.message : String(e)}`);
+      }
+    }
+
+    _normalizeApiBase(rawUrl) {
+      if (!rawUrl) {
+        return "";
+      }
+      let normalized = rawUrl.trim();
+      if (!normalized) {
+        return "";
+      }
+      normalized = normalized.replace(/\/+$/, "");
+
+      const legacySuffix = /\/sap\/fpa\/ui\/tenants\/[^/]+\/services$/i;
+      if (legacySuffix.test(normalized)) {
+        normalized = normalized.replace(legacySuffix, "");
+      }
+      return normalized;
+    }
+
+    _joinApiPath(baseUrl, path) {
+      const trimmed = (baseUrl || "").replace(/\/+$/, "");
+      return trimmed + path;
     }
 
     // Very small test payload for POC.
@@ -232,4 +329,3 @@
 
   customElements.define("dis-headless-writer", DisHeadlessWriter);
 })();
-

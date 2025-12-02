@@ -3,12 +3,17 @@
   "name": "DIS Headless Writer",
   "description": "Custom widget that pushes fact data to SAC via Data Import Service (headless write-back).",
   "version": "0.1.0",
+  "vendor": "Decision Inc.",
+  "license": "",
+  "newInstancePrefix": "DisHeadlessWriter",
 
   "webcomponents": [
     {
       "kind": "main",
       "tag": "dis-headless-writer",
-      "url": "main.js"
+      "url": "/main.js",
+      "integrity": "",
+      "ignoreIntegrity": true
     }
   ],
 
@@ -16,7 +21,7 @@
     "apiUrl": {
       "type": "string",
       "default": "",
-      "description": "Base API URL of the SAC tenant, e.g. https://<tenant>/sap/fpa/services"
+      "description": "Tenant root URL (https://<tenant>); legacy /sap/fpa/.../services paths are auto-trimmed"
     },
     "modelId": {
       "type": "string",
@@ -31,21 +36,43 @@
   },
 
   "methods": {
+    "configureConnection": {
+      "description": "Set apiUrl/modelId/chunkSize at runtime (call once during initialization).",
+      "parameters": [
+        {
+          "name": "apiUrl",
+          "type": "string",
+          "description": "Tenant root URL (https://<tenant>)"
+        },
+        {
+          "name": "modelId",
+          "type": "string",
+          "description": "Planning model technical ID"
+        },
+        {
+          "name": "chunkSize",
+          "type": "integer",
+          "description": "Batch size per DIS request"
+        }
+      ]
+    },
     "generateAndUpload": {
-      "visible": true,
       "description": "Generate a small test payload and upload it to the DIS factData endpoint.",
-      "arguments": [
+      "parameters": [
         {
           "name": "version",
-          "type": "string"
+          "type": "string",
+          "description": "Planning version technical ID"
         },
         {
           "name": "year",
-          "type": "string"
+          "type": "string",
+          "description": "Year string, e.g. 2025"
         },
         {
           "name": "baseValue",
-          "type": "number"
+          "type": "number",
+          "description": "Base numeric value for each generated row"
         }
       ]
     }
@@ -53,16 +80,7 @@
 
   "events": {
     "uploadCompleted": {
-      "description": "Emitted after a DIS upload attempt completes.",
-      "properties": {
-        "success": {
-          "type": "boolean"
-        },
-        "message": {
-          "type": "string"
-        }
-      }
+      "description": "Fires after DIS upload; event.detail.success (boolean) and event.detail.message (string) describe the outcome."
     }
   }
 }
-

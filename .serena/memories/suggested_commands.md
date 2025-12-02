@@ -1,0 +1,4 @@
+- `npx http-server test-widget -p 8080` – Serve the widget locally during development for previewing and debugging in SAC’s Custom Widget host mode.
+- `node --check test-widget\main.js` – Quick syntax validation of the widget implementation.
+- `Get-Content test-widget\main.json | ConvertFrom-Json | Out-Null` – Validate the manifest JSON structure.
+- `Compress-Archive -Path test-widget\* -DestinationPath dist\dis-headless-writer.zip -Force` – Produce the ZIP that can be uploaded in SAC > Custom Widgets.

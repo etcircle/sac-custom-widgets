@@ -216,8 +216,10 @@ JavaScript
 
 // Conceptual implementation of the Token Fetching Logic  
 async function getCsrfToken(apiUrl) {  
+    // Ensure apiUrl is the plain tenant root (https://<tenant>), not /sap/fpa/.../services  
+    const tenantBase \= normalizeTenantUrl(apiUrl);  
     // Step 1: Handshake with the server  
-    const response \= await fetch(apiUrl \+ "/api/v1/csrf", {  
+    const response \= await fetch(tenantBase \+ "/api/v1/csrf", {  
         method: "GET",  
         headers: {  
             "x-csrf-token": "fetch",  
@@ -263,8 +265,18 @@ The integration connects the headless widget to the user's workflow.
 1. **Import Widget:** The developer uploads the JSON specification of the custom widget to the SAC tenant via the "Custom Widgets" administration panel.14  
 2. **Add to Canvas:** The widget is dragged onto the story canvas. Since it is a "Logic Widget," the developer might set its display property to display: none in CSS or size it to 1x1 pixel, unless it includes a UI element like a "Upload" button.  
 3. **Scripting Binding:** In the SAC Analytic Application script editor (e.g., inside a Button\_OnClick event), the developer calls the method exposed by the widget.  
-   * *Example Script:* HeadlessWriter\_1.generateAndUpload(TargetVersion, TargetDate, BaseValue);  
-   * In this scenario, the SAC script passes high-level parameters (e.g., "Budget 2025", "Jan 2025", "1000") to the widget. The Widget's internal JavaScript then executes the heavy lifting: creating the array of 10,000 rows and pushing it to the API. This division of labor is critical because the native SAC scripting language (a subset of JavaScript) has strict limitations on execution time and string manipulation capabilities 2, whereas the Custom Widget's JavaScript runs in the full browser context with fewer restrictions.
+   ```javascript
+   // Initialize the connection once (e.g., onInitialization)
+   DISHeadlessWriter_1.configureConnection(
+     "https://decisioninc-1.eu10.hcs.cloud.sap",
+     "Cofc8a1s9tc3nmpee8i5oh4fm26",
+     2000
+   );
+
+   // Later, trigger the upload
+   DISHeadlessWriter_1.generateAndUpload("PLAN", "2025", 100);
+   ```
+   * The headless widget intentionally exposes only scripting hooks (no Builder panel fields). The configureConnection helper sets the tenant/model parameters, and generateAndUpload submits the payload. This division of labor is critical because the native SAC scripting language (a subset of JavaScript) has strict limitations on execution time and string manipulation capabilities 2, whereas the Custom Widget's JavaScript runs in the full browser context with fewer restrictions.
 
 ### **4.4 Handling Unbooked Data and "Upsert" Logic**
 
